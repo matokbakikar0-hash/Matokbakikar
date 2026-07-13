@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מנהל ספקים ומחירים</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800;900&display=swap');
+:root {
+  --bg:#0c0e18; --surface:#14172a; --surface2:#1c2038; --surface3:#222645;
+  --border:#2a2f52; --border2:#363d6a;
+  --accent:#4f8ef7; --accent2:#7c5cfc; --accentg:linear-gradient(135deg,#4f8ef7,#7c5cfc);
+  --green:#22c55e; --red:#ef4444; --yellow:#f59e0b; --orange:#f97316;
+  --text:#e8eaf6; --text2:#8892b0; --text3:#4a5280;
+  --radius:12px; --radius2:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Assistant',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;direction:rtl;}
+
+/* ── HEADER ── */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px;}
+.hlogo{font-size:20px;font-weight:900;background:var(--accentg);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap;}
+.hsub{font-size:11px;color:var(--text2);}
+.header-actions{display:flex;gap:8px;flex-shrink:0;}
+
+/* ── TABS ── */
+.nav-tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;overflow-x:auto;gap:2px;}
+.nav-tab{padding:13px 18px;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;transition:.2s;font-family:'Assistant',sans-serif;background:none;border-top:none;border-right:none;border-left:none;letter-spacing:.3px;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-pip{display:inline-flex;align-items:center;justify-content:center;background:var(--accent2);color:#fff;font-size:9px;font-weight:800;border-radius:99px;padding:1px 5px;margin-right:5px;min-width:16px;}
+
+/* MOBILE NAV — grid 3x2 */
+@media(max-width:640px){
+  .nav-tabs{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    padding:6px;
+    gap:5px;
+    overflow:visible;
+    border-bottom:none;
+    background:var(--surface2);
+  }
+  .nav-tab{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    padding:10px 4px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    border-bottom:1px solid var(--border) !important;
+    background:var(--surface);
+    font-size:10px;
+    font-weight:700;
+    color:var(--text2);
+    white-space:normal;
+    text-align:center;
+    line-height:1.2;
+    transition:.15s;
+  }
+  .nav-tab.active{
+    background:rgba(79,142,247,.15);
+    border-color:var(--accent) !important;
+    color:var(--accent);
+  }
+  .nav-tab-icon{font-size:18px;display:block;}
+  .nav-tab-lbl{display:block !important;font-size:10px;}
+  .tab-pip{position:absolute;top:4px;left:4px;margin:0;}
+  .nav-tab{position:relative;}
+}
+
+/* ── LAYOUT ── */
+.main{padding:20px;max-width:1200px;margin:0 auto;}
+.page{animation:fadeIn .15s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px;}
+.card-title{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border-radius:var(--radius2);font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:'Assistant',sans-serif;transition:.15s;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;} .btn-primary:hover{background:#3a7ae8;}
+.btn-grad{background:var(--accentg);color:#fff;} .btn-grad:hover{opacity:.9;}
+.btn-success{background:var(--green);color:#fff;} .btn-success:hover{background:#16a34a;}
+.btn-danger{background:var(--red);color:#fff;} .btn-danger:hover{background:#dc2626;}
+.btn-warn{background:var(--yellow);color:#000;} .btn-warn:hover{background:#d97706;}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);} .btn-ghost:hover{background:var(--border);}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.btn-xs{padding:3px 8px;font-size:11px;}
+.btn-icon{padding:6px 8px;border-radius:var(--radius2);background:var(--surface2);border:1px solid var(--border);cursor:pointer;color:var(--text2);font-size:14px;transition:.15s;line-height:1;} .btn-icon:hover{color:var(--text);background:var(--border);}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+
+/* ── INPUTS ── */
+.input{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius2);padding:9px 12px;font-size:14px;color:var(--text);font-family:'Assistant',sans-serif;width:100%;transition:.15s;}
+.input:focus{outline:none;border-color:var(--accent);}
+.input::placeholder{color:var(--text3);}
+label{font-size:12px;color:var(--text2);margin-bottom:4px;display:block;font-weight:600;}
+.form-row{margin-bottom:12px;}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+/* ── SEARCH BAR ── */
+.sbar{position:relative;}
+.sbar .sicon{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text2);pointer-events:none;font-size:16px;}
+.sbar .input{padding-right:34px;}
+
+/* ── TABLE ── */
+.twrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;}
+th{background:var(--surface2);padding:10px 14px;font-size:11px;font-weight:800;color:var(--text2);text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;letter-spacing:.5px;text-transform:uppercase;}
+td{padding:9px 14px;font-size:13px;border-bottom:1px solid rgba(42,47,82,.5);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.015);}
+
+/* ── SUPPLIER CARDS ── */
+.sup-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+.sup-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:.2s;position:relative;overflow:hidden;}
+.sup-card::before{content:'';position:absolute;top:0;right:0;width:3px;height:100%;background:var(--accentg);opacity:0;transition:.2s;}
+.sup-card:hover{border-color:var(--accent);transform:translateY(-2px);} .sup-card:hover::before{opacity:1;}
+.sup-name{font-size:16px;font-weight:800;margin-bottom:4px;}
+.sup-meta{font-size:12px;color:var(--text2);}
+.sup-count{position:absolute;top:12px;left:12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:11px;color:var(--text2);}
+.sup-add{background:transparent;border:2px dashed var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--text2);font-size:14px;font-weight:700;}
+.sup-add:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── UPLOAD ZONE ── */
+.upzone{border:2px dashed var(--border);border-radius:var(--radius);padding:28px 20px;text-align:center;cursor:pointer;transition:.2s;position:relative;}
+.upzone:hover,.upzone.drag{border-color:var(--accent);background:rgba(79,142,247,.05);}
+.upzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.up-icon{font-size:28px;margin-bottom:6px;}
+.up-text{font-size:14px;font-weight:700;margin-bottom:3px;}
+.up-sub{font-size:12px;color:var(--text2);}
+
+/* ── IMPORT METHOD TABS ── */
+.method-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.method-tab{padding:7px 14px;border-radius:var(--radius2);font-size:13px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-family:'Assistant',sans-serif;transition:.15s;}
+.method-tab:hover{color:var(--text);}
+.method-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+/* ── PROGRESS ── */
+.prog{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin:8px 0;}
+.prog-bar{height:100%;background:var(--accentg);border-radius:2px;transition:width .3s;}
+.prog-text{font-size:12px;color:var(--text2);}
+
+/* ── BADGES ── */
+.badge-ok{display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);color:var(--green);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;}
+.badge-high{display:inline-flex;align-items:center;gap:3px;background:rgba(239,68,68,.15);color:var(--red);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;}
+.badge-low{display:inline-flex;align-items:center;gap:3px;background:rgba(245,158,11,.15);color:var(--yellow);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;}
+.badge-new{display:inline-flex;align-items:center;gap:3px;background:rgba(124,92,252,.15);color:var(--accent2);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;}
+
+/* ── STAT BOXES ── */
+.stats-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.sbox{flex:1;min-width:100px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;text-align:center;}
+.sbox-num{font-size:26px;font-weight:900;} .sbox-lbl{font-size:10px;color:var(--text2);margin-top:1px;font-weight:600;}
+.sbox-ok .sbox-num{color:var(--green);} .sbox-bad .sbox-num{color:var(--red);} .sbox-new .sbox-num{color:var(--accent2);} .sbox-warn .sbox-num{color:var(--yellow);}
+
+/* ── SCANNER ── */
+#sv{width:100%;max-width:320px;border-radius:12px;border:2px solid var(--accent);display:block;margin:0 auto;}
+.scan-wrap{text-align:center;}
+.scan-target{width:200px;height:2px;background:var(--accent);margin:8px auto;animation:scan 2s ease-in-out infinite;position:relative;}
+@keyframes scan{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(4px);opacity:1}}
+
+/* ── INVOICE ROWS ── */
+.inv-ok td:first-child{border-right:3px solid var(--green);}
+.inv-high td:first-child{border-right:3px solid var(--red);}
+.inv-low td:first-child{border-right:3px solid var(--yellow);}
+.inv-new td:first-child{border-right:3px solid var(--accent2);}
+
+/* ── MODAL ── */
+.moverlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;width:100%;max-width:500px;max-height:92vh;overflow-y:auto;}
+.modal-lg{max-width:680px;}
+.mtitle{font-size:17px;font-weight:800;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;}
+.mclose{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--text2);font-size:18px;line-height:1;}
+
+/* ── CHIPS ── */
+.chip{display:inline-flex;align-items:center;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font-size:11px;color:var(--text2);}
+.chip-accent{background:rgba(79,142,247,.12);border-color:rgba(79,142,247,.3);color:var(--accent);}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:48px 20px;color:var(--text2);}
+.empty-icon{font-size:36px;margin-bottom:10px;} .empty-title{font-size:15px;font-weight:700;color:var(--text);margin-bottom:5px;} .empty-sub{font-size:13px;}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 18px;font-size:13px;font-weight:700;z-index:9999;transition:.25s;white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+#toast.tok{border-color:var(--green);color:var(--green);} #toast.terr{border-color:var(--red);color:var(--red);} #toast.tinfo{border-color:var(--accent);color:var(--accent);}
+
+/* ── ALERT BOX ── */
+.alert{padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;}
+.alert-red{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:var(--red);}
+.alert-blue{background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.3);color:var(--accent);}
+.alert-green{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);color:var(--green);}
+
+mark{background:rgba(79,142,247,.25);color:var(--accent);border-radius:3px;}
+::-webkit-scrollbar{width:5px;height:5px;} ::-webkit-scrollbar-track{background:transparent;} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* MOBILE CARD */
+.mcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;margin-bottom:8px;}
+.mcard-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:5px;}
+.mcard-row:last-child{margin-bottom:0;}
+.mcard-label{font-size:11px;color:var(--text2);font-weight:600;white-space:nowrap;padding-top:2px;}
+.mcard-val{font-size:13px;font-weight:700;text-align:left;word-break:break-word;}
+.mcard-title{font-size:15px;font-weight:800;margin-bottom:8px;}
+.mcard-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+
+@media(max-width:640px){
+  .main{padding:10px;}
+  .header{padding:10px 12px;}
+  .hsub{display:none;}
+  .form-grid{grid-template-columns:1fr;}
+  .modal{padding:14px;}
+  .sup-grid{grid-template-columns:1fr;}
+  .sbox{min-width:60px;padding:8px 4px;}
+  .sbox-num{font-size:18px;}
+  .sbox-lbl{font-size:9px;}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div>
+    <div class="hlogo">📦 מנהל ספקים</div>
+    <div class="hsub">מעקב מחירים · השוואת חשבוניות · זיהוי סטיות</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost btn-sm" onclick="openReportModal()">📊 דוח</button>
+    <button class="btn btn-ghost btn-sm" onclick="exportData()">⬇ גיבוי</button>
+    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('importFile').click()">⬆ שחזור</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('suppliers')" id="tab-suppliers">
+    <span class="nav-tab-icon">🏢</span><span class="nav-tab-lbl">ספקים</span>
+  </button>
+  <button class="nav-tab" onclick="switchTab('catalog')" id="tab-catalog">
+    <span class="nav-tab-icon">📋</span><span class="nav-tab-lbl">קטלוג</span>
+  </button>
+  <button class="nav-tab" onclick="switchTab('invoice')" id="tab-invoice">
+    <span class="nav-tab-icon">🧾</span><span class="nav-tab-lbl">חשבונית</span>
+  </button>
+  <button class="nav-tab" onclick="switchTab('newprods')" id="tab-newprods">
+    <span class="nav-tab-icon">✨</span><span class="nav-tab-lbl">חדשים</span>
+    <span class="tab-pip" id="new-pip" style="display:none">0</span>
+  </button>
+  <button class="nav-tab" onclick="switchTab('disputes')" id="tab-disputes">
+    <span class="nav-tab-icon">⚠️</span><span class="nav-tab-lbl">בירור מחיר</span>
+    <span class="tab-pip" id="disp-pip" style="display:none;background:var(--red)">0</span>
+  </button>
+  <button class="nav-tab" onclick="switchTab('search')" id="tab-search">
+    <span class="nav-tab-icon">🔍</span><span class="nav-tab-lbl">חיפוש</span>
+  </button>
+</div>
+
+<div class="main">
+
+<!-- ══════════════════ PAGE: SUPPLIERS ══════════════════ -->
+<div id="page-suppliers" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:20px;font-weight:900;">ספקים</div>
+    <button class="btn btn-grad" onclick="openAddSupplier()">+ הוסף ספק</button>
+  </div>
+  <div class="sup-grid" id="supGrid"></div>
+</div>
+
+<!-- ══════════════════ PAGE: CATALOG ══════════════════ -->
+<div id="page-catalog" class="page" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:20px;font-weight:900;" id="cat-title">קטלוג מוצרים</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+    <select class="input" style="flex:1;min-width:120px;" id="catSupFil" onchange="renderCatalog()">
+      <option value="">כל הספקים</option>
+    </select>
+    <button class="btn btn-ghost btn-sm" onclick="openAddProduct()">+ ידני</button>
+    <button class="btn btn-ghost btn-sm" onclick="openBarcodeAddScanner()">📷</button>
+    <button class="btn btn-ghost btn-sm" id="catColBtn" onclick="openColSettingsFromCatalog()" title="הגדרת עמודות">⚙️</button>
+    <button class="btn btn-primary btn-sm" onclick="openImportModal()">⬆ ייבוא</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:14px;">
+    <div class="sbar" style="flex:1">
+      <span class="sicon">🔍</span>
+      <input class="input" placeholder="חיפוש לפי שם או ברקוד..." id="catSearch" oninput="renderCatalog()">
+    </div>
+  </div>
+  <div id="catTable"></div>
+</div>
+
+<!-- ══════════════════ PAGE: INVOICE ══════════════════ -->
+<div id="page-invoice" class="page" style="display:none">
+  <div style="font-size:20px;font-weight:900;margin-bottom:16px;">🧾 השוואת חשבונית</div>
+
+  <div class="card">
+    <div class="card-title">⚙️ הגדרות</div>
+    <div class="form-grid">
+      <div>
+        <label>ספק</label>
+        <select class="input" id="invSup"><option value="">בחר ספק...</option></select>
+      </div>
+      <div>
+        <label>מקור חשבונית</label>
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <button class="method-tab active" id="isrc-pdf" onclick="setInvSrc('pdf')">📄 PDF ידני</button>
+          <button class="method-tab" id="isrc-gmail" onclick="setInvSrc('gmail')" style="opacity:.5;cursor:not-allowed" title="בקרוב">📧 Gmail</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF section -->
+  <div id="inv-pdf-sec">
+    <div class="upzone" id="pdfDrop" onclick="document.getElementById('pdfFile').click()">
+      <input type="file" id="pdfFile" accept=".pdf" onchange="handleInvoicePDF(event)">
+      <div class="up-icon">📄</div>
+      <div class="up-text">גרור PDF חשבונית לכאן</div>
+      <div class="up-sub">או לחץ לבחירת קובץ</div>
+    </div>
+    <div id="inv-prog-wrap" style="display:none;margin-top:10px;">
+      <div class="prog-text" id="inv-prog-txt">מעבד...</div>
+      <div class="prog"><div class="prog-bar" id="inv-prog-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- Gmail placeholder -->
+  <div id="inv-gmail-sec" style="display:none">
+    <div class="card" style="border:1px dashed var(--accent2);background:rgba(124,92,252,.04);">
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:28px;margin-bottom:8px;">📧</div>
+        <div style="font-weight:800;margin-bottom:6px;">Gmail API — בקרוב</div>
+        <div style="font-size:13px;color:var(--text2);">כאן תגדיר את חיבור ה-Gmail לאחזור חשבוניות אוטומטי</div>
+        <div style="margin-top:14px;display:flex;gap:8px;max-width:360px;margin-inline:auto;">
+          <input class="input" placeholder="Gmail Client ID (בקרוב)" disabled>
+          <button class="btn btn-ghost" disabled>חבר</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="inv-results" style="display:none;margin-top:18px;"></div>
+</div>
+
+<!-- ══════════════════ PAGE: NEW PRODUCTS ══════════════════ -->
+<div id="page-newprods" class="page" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:20px;font-weight:900;">✨ מוצרים חדשים</div>
+    <div style="font-size:12px;color:var(--text2);">מוצרים שזוהו בחשבוניות ואינם בקטלוג · נשמרים 30 יום</div>
+  </div>
+  <div id="newProdsTable"></div>
+</div>
+
+<!-- ══════════════════ PAGE: DISPUTES ══════════════════ -->
+<div id="page-disputes" class="page" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:20px;font-weight:900;">⚠️ בירור מחיר</div>
+    <button class="btn btn-ghost btn-sm" onclick="dismissAllDisputes()">✕ נקה הכל</button>
+  </div>
+  <div style="font-size:13px;color:var(--text2);margin-bottom:16px;">מוצרים שמחירם בחשבונית שונה מהמחיר בקטלוג — ממתינים להחלטה שלך</div>
+  <div id="disputesTable"></div>
+</div>
+
+<!-- ══════════════════ PAGE: SEARCH ══════════════════ -->
+<div id="page-search" class="page" style="display:none">
+  <div style="font-size:20px;font-weight:900;margin-bottom:16px;">🔍 חיפוש מוצר</div>
+  <div class="card">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <div class="sbar" style="flex:1;min-width:160px;">
+        <span class="sicon">🔍</span>
+        <input class="input" placeholder="שם מוצר או ברקוד..." id="gSearch" oninput="runGlobalSearch()">
+      </div>
+      <select class="input" style="flex:1;min-width:120px;width:auto;" id="gSearchSup" onchange="runGlobalSearch()">
+        <option value="">כל הספקים</option>
+      </select>
+      <button class="btn btn-primary" onclick="openSearchScanner()" style="white-space:nowrap;">📷 סרוק</button>
+    </div>
+    <div id="gSearchResults"></div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- ══════════════════ MODAL: ADD SUPPLIER ══════════════════ -->
+<div class="moverlay" id="mAddSup" style="display:none" onclick="oclk(event,'mAddSup')">
+  <div class="modal" onclick="e=>e.stopPropagation()">
+    <div class="mtitle">הוספת ספק <span class="mclose" onclick="cm('mAddSup')">✕</span></div>
+    <div class="form-row"><label>שם ספק *</label><input class="input" id="s-name" placeholder="תנובה, שטראוס..."></div>
+    <div class="form-grid">
+      <div class="form-row"><label>טלפון</label><input class="input" id="s-phone" placeholder="050-0000000"></div>
+      <div class="form-row"><label>איש קשר</label><input class="input" id="s-contact" placeholder="שם נציג"></div>
+    </div>
+    <div class="form-row"><label>הערות</label><input class="input" id="s-notes" placeholder="..."></div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="cm('mAddSup')">ביטול</button>
+      <button class="btn btn-grad" id="savSupBtn" onclick="saveSup()">שמור ספק</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: ADD/EDIT PRODUCT ══════════════════ -->
+<div class="moverlay" id="mProduct" style="display:none" onclick="oclk(event,'mProduct')">
+  <div class="modal" onclick="e=>e.stopPropagation()">
+    <div class="mtitle" id="mProdTitle">הוספת מוצר <span class="mclose" onclick="cm('mProduct')">✕</span></div>
+    <input type="hidden" id="p-id">
+    <div class="form-row"><label>ספק *</label><select class="input" id="p-sup"></select></div>
+    <div class="form-grid">
+      <div class="form-row"><label>ברקוד</label>
+        <div style="display:flex;gap:6px;">
+          <input class="input" id="p-barcode" placeholder="הקלד או סרוק">
+          <button class="btn-icon" onclick="openInlineScanner('p-barcode')" title="סרוק ברקוד">📷</button>
+        </div>
+      </div>
+      <div class="form-row"><label>שם מוצר *</label><input class="input" id="p-name" placeholder="..."></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>מחיר עלות (₪) *</label><input class="input" type="number" step="0.01" id="p-price" placeholder="0.00" oninput="calcMargin()"></div>
+      <div class="form-row"><label>מחיר מכירה (₪)</label><input class="input" type="number" step="0.01" id="p-sell" placeholder="0.00" oninput="calcMargin()"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>יחידה</label><input class="input" id="p-unit" placeholder='ק"ג, יחידה, קרטון...'></div>
+      <div class="form-row"><label>רווח גולמי</label><div id="p-margin" style="padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius2);font-size:14px;font-weight:700;color:var(--text2);">—</div></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="cm('mProduct')">ביטול</button>
+      <button class="btn btn-grad" onclick="saveProd()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: IMPORT ══════════════════ -->
+<div class="moverlay" id="mImport" style="display:none" onclick="oclk(event,'mImport')">
+  <div class="modal modal-lg" onclick="e=>e.stopPropagation()">
+    <div class="mtitle">ייבוא מחירים לספק <span class="mclose" onclick="cm('mImport')">✕</span></div>
+
+    <div class="form-row">
+      <label>ספק *</label>
+      <select class="input" id="imp-sup" onchange="checkImportSup()"><option value="">בחר ספק...</option></select>
+    </div>
+
+    <div class="method-tabs">
+      <button class="method-tab active" id="imeth-csv" onclick="setImportMethod('csv')">📊 CSV / Excel</button>
+      <button class="method-tab" id="imeth-pdf" onclick="setImportMethod('pdf')">📄 PDF מחירון</button>
+    </div>
+
+    <!-- CSV -->
+    <div id="imp-csv-sec">
+      <div class="upzone" id="csvDrop" onclick="document.getElementById('csvFile').click()">
+        <input type="file" id="csvFile" accept=".csv,.xlsx,.xls" onchange="handleCSV(event)">
+        <div class="up-icon">📊</div>
+        <div class="up-text">CSV / Excel</div>
+        <div class="up-sub">עמודות נדרשות: שם מוצר, מחיר. ברקוד ויחידה — אופציונלי</div>
+      </div>
+      <div id="csv-prog-wrap" style="display:none;margin-top:8px;">
+        <div class="prog-text" id="csv-prog-txt"></div>
+        <div class="prog"><div class="prog-bar" id="csv-prog-bar" style="width:0%"></div></div>
+      </div>
+      <div id="csv-preview" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <!-- PDF PRICE LIST -->
+    <div id="imp-pdf-sec" style="display:none">
+      <div class="upzone" id="plDrop" onclick="document.getElementById('plFile').click()">
+        <input type="file" id="plFile" accept=".pdf" onchange="handlePriceListPDF(event)">
+        <div class="up-icon">📄</div>
+        <div class="up-text">PDF מחירון ספק</div>
+        <div class="up-sub">ה-AI יחלץ את כל המוצרים והמחירים אוטומטית</div>
+      </div>
+      <div id="pl-prog-wrap" style="display:none;margin-top:8px;">
+        <div class="prog-text" id="pl-prog-txt"></div>
+        <div class="prog"><div class="prog-bar" id="pl-prog-bar" style="width:0%"></div></div>
+      </div>
+      <div id="pl-preview" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="form-actions" id="imp-actions" style="display:none">
+      <button class="btn btn-ghost" onclick="cm('mImport')">ביטול</button>
+      <button class="btn btn-grad" id="imp-confirm-btn" onclick="confirmImport()">✓ אשר ייבוא</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: SCANNER ══════════════════ -->
+<div class="moverlay" id="mScanner" style="display:none">
+  <div class="modal" style="max-width:360px;" onclick="e=>e.stopPropagation()">
+    <div class="mtitle">📷 סריקת ברקוד <span class="mclose" onclick="closeScanner()">✕</span></div>
+    <div class="scan-wrap">
+      <video id="sv" autoplay playsinline muted></video>
+      <div class="scan-target"></div>
+      <div style="margin-top:10px;font-size:13px;color:var(--text2);" id="scan-status">מפעיל מצלמה...</div>
+    </div>
+    <div style="margin-top:12px;">
+      <label>או הקלד ברקוד ידנית</label>
+      <div style="display:flex;gap:6px;">
+        <input class="input" id="scan-manual" placeholder="הקלד ברקוד..." onkeydown="if(event.key==='Enter')manualBarcode()">
+        <button class="btn btn-primary" onclick="manualBarcode()">אשר</button>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeScanner()">סגור</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: COLUMN SETTINGS ══════════════════ -->
+<div class="moverlay" id="mColSettings" style="display:none" onclick="oclk(event,'mColSettings')">
+  <div class="modal" style="max-width:460px;" onclick="e=>e.stopPropagation()">
+    <div class="mtitle">⚙️ עמודות תצוגה — <span id="colset-supname" style="color:var(--accent)"></span> <span class="mclose" onclick="cm('mColSettings')">✕</span></div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:14px;">בחר אילו עמודות יוצגו בקטלוג עבור ספק זה</div>
+    <div id="colset-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="cm('mColSettings')">ביטול</button>
+      <button class="btn btn-grad" onclick="saveColSettings()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: REPORT ══════════════════ -->
+<div class="moverlay" id="mReport" style="display:none" onclick="oclk(event,'mReport')">
+  <div class="modal modal-lg" onclick="e=>e.stopPropagation()" style="max-width:600px;">
+    <div class="mtitle">📊 דוח מוצרים <span class="mclose" onclick="cm('mReport')">✕</span></div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <select class="input" style="flex:1;min-width:150px;" id="rep-sup">
+        <option value="">כל הספקים</option>
+      </select>
+      <select class="input" style="width:auto;" id="rep-sort" onchange="renderReport()">
+        <option value="name">לפי שם</option>
+        <option value="price">לפי מחיר עלות</option>
+        <option value="sell">לפי מחיר מכירה</option>
+        <option value="margin">לפי רווח %</option>
+        <option value="updated">לפי עדכון אחרון</option>
+      </select>
+      <select class="input" style="width:auto;" id="rep-filter" onchange="renderReport()">
+        <option value="all">כל המוצרים</option>
+        <option value="with-sell">עם מחיר מכירה</option>
+        <option value="no-sell">ללא מחיר מכירה</option>
+        <option value="no-cost">עלות 0</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <button class="btn btn-success btn-sm" onclick="exportReportExcel()">⬇ Excel</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportReportCSV()">⬇ CSV</button>
+      <span id="rep-count" style="font-size:12px;color:var(--text2);align-self:center;margin-right:auto;"></span>
+    </div>
+    <div id="rep-table" style="max-height:55vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE & STORAGE
+// ═══════════════════════════════════════════════════════
+let S = { suppliers:[], products:[], newProducts:[], invoices:[] };
+let currentTab = 'suppliers';
+let scanStream = null, scanInt = null, scanTarget = null, scanMode = null;
+let pendingImport = null; // { rows, supId }
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ═══════════════════════════════════════════════════════
+//  DB ABSTRACTION LAYER
+//  כדי לעבור ל-Firebase: החלף את ה-LocalStorageAdapter
+//  ב-FirebaseAdapter — שאר הקוד לא משתנה כלל.
+// ═══════════════════════════════════════════════════════
+
+// ── ADAPTER: localStorage (נוכחי) ──────────────────────
+const LocalStorageAdapter = {
+  _key: 'supman_v2',
+  async load() {
+    try {
+      const d = localStorage.getItem(this._key);
+      return d ? JSON.parse(d) : null;
+    } catch(e) { console.warn('DB.load error', e); return null; }
+  },
+  async save(data) {
+    try { localStorage.setItem(this._key, JSON.stringify(data)); }
+    catch(e) { console.warn('DB.save error', e); }
+  },
+  // נקודת חיבור עתידית — כאן Firebase יכול לרשום listener לשינויים בזמן אמת
+  onExternalChange(callback) {
+    // localStorage אינו תומך בזמן אמת — Firebase ישתמש ב: onValue(ref, callback)
+  }
+};
+
+// ── ADAPTER: Firebase (עתידי) ───────────────────────────
+// כשתעבור ל-Firebase, הסר את ה-LocalStorageAdapter למעלה
+// ובטל את ה-comment כאן, תמלא את הפרטים:
+/*
+const FirebaseAdapter = {
+  _db: null,
+  _ref: null,
+  async init(firebaseConfig) {
+    // import { initializeApp } from 'firebase/app';
+    // import { getDatabase, ref, set, get, onValue } from 'firebase/database';
+    // const app = initializeApp(firebaseConfig);
+    // this._db = getDatabase(app);
+    // this._ref = ref(this._db, 'supman');
+  },
+  async load() {
+    // const snap = await get(this._ref);
+    // return snap.exists() ? snap.val() : null;
+  },
+  async save(data) {
+    // await set(this._ref, data);
+  },
+  onExternalChange(callback) {
+    // onValue(this._ref, snap => {
+    //   if (snap.exists()) callback(snap.val());
+    // });
+  }
+};
+*/
+
+// ── הפעל את ה-Adapter הרצוי כאן ─────────────────────────
+const DB = LocalStorageAdapter;
+// לעבור ל-Firebase: const DB = FirebaseAdapter;  (לאחר init)
+
+// ── פונקציות גישה לנתונים (משתמשות רק ב-DB) ─────────────
+// save() סינכרוני ל-localStorage — כשתעבור ל-Firebase תוסיף await
+function save() {
+  // LocalStorage — סינכרוני, עובד תמיד
+  if(DB === LocalStorageAdapter){
+    try{ localStorage.setItem('supman_v2', JSON.stringify(S)); }catch(e){ console.warn('save error',e); }
+    return;
+  }
+  // Firebase — async (לא ממתינים כאן, fire-and-forget)
+  DB.save(S).catch(e=>console.warn('DB.save error',e));
+}
+async function load() {
+  const d = await DB.load();
+  if (d && d.suppliers && d.products) {
+    S = d;
+    // נקה מוצרים ללא ברקוד שנשמרו בעבר
+    const before = S.products.length;
+    S.products = S.products.filter(p => p.barcode && p.barcode.trim() !== '' && p.barcode.trim().length >= 6);
+    const removed = before - S.products.length;
+    if(removed > 0){ save(); console.log(`ניקוי: הוסרו ${removed} מוצרים ללא ברקוד`); }
+  }
+}
+
+function exportData() {
+  const b = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+  a.download = 'supman-backup-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+}
+function importData(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = async ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (d.suppliers && d.products) { S = d; await save(); renderAll(); toast('נתונים שוחזרו ✓','tok'); }
+      else toast('קובץ לא תקין','terr');
+    } catch { toast('שגיאה','terr'); }
+  }; r.readAsText(f); e.target.value='';
+}
+
+// ═══════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function toast(msg,cls='tok'){
+  const t=document.getElementById('toast'); t.textContent=msg; t.className='show '+cls;
+  clearTimeout(t._t); t._t=setTimeout(()=>t.className='',2600);
+}
+function cm(id){ document.getElementById(id).style.display='none'; }
+function oclk(e,id){ if(e.target.id===id) cm(id); }
+function hl(txt,q){
+  if(!q||!txt) return String(txt||'');
+  return String(txt).replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');
+}
+function fmt(n){ return isNaN(n)?'—':'₪'+parseFloat(n).toFixed(2); }
+
+// ═══════════════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════════════
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  ['suppliers','catalog','invoice','newprods','disputes','search'].forEach(p=>{
+    document.getElementById('page-'+p).style.display=p===tab?'':'none';
+  });
+  if(tab==='catalog') renderCatalog();
+  if(tab==='newprods') renderNewProds();
+  if(tab==='disputes') renderDisputes();
+  if(tab==='search') fillSearchSups();
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════════════════════════
+function renderAll(){
+  renderSuppliers(); fillAllSelects(); updatePip(); updateDispPip(); pruneNewProds();
+}
+function fillAllSelects(){
+  const sups=S.suppliers;
+  const opts='<option value="">כל הספקים</option>'+sups.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  const opts2='<option value="">בחר ספק...</option>'+sups.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  ['catSupFil','gSearchSup'].forEach(id=>{ const el=document.getElementById(id); const v=el.value; el.innerHTML=opts; el.value=v; });
+  ['invSup','imp-sup'].forEach(id=>{ const el=document.getElementById(id); const v=el.value; el.innerHTML=opts2; el.value=v; });
+  document.getElementById('p-sup').innerHTML=sups.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+}
+function fillSearchSups(){
+  const el=document.getElementById('gSearchSup'); const v=el.value;
+  el.innerHTML='<option value="">כל הספקים</option>'+S.suppliers.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  el.value=v;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SUPPLIERS
+// ═══════════════════════════════════════════════════════
+function renderSuppliers(){
+  const grid=document.getElementById('supGrid');
+  let h='';
+  S.suppliers.forEach(s=>{
+    const cnt=S.products.filter(p=>p.supplierId===s.id).length;
+    h+=`<div class="sup-card" onclick="openSupCatalog('${s.id}')">
+      <div class="sup-count">${cnt} מוצרים</div>
+      <div class="sup-name">${s.name}</div>
+      <div class="sup-meta">${[s.contact,s.phone].filter(Boolean).join(' • ')}</div>
+      ${s.notes?`<div class="sup-meta" style="font-size:11px;margin-top:3px;">${s.notes}</div>`:''}
+      <div style="display:flex;gap:6px;margin-top:12px;">
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editSup('${s.id}')">✏️</button>
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openColSettings('${s.id}')" title="הגדרת עמודות">⚙️ עמודות</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="event.stopPropagation();delSup('${s.id}')">🗑</button>
+      </div>
+    </div>`;
+  });
+  h+=`<div class="sup-add" onclick="openAddSupplier()"><span style="font-size:20px">+</span> הוסף ספק</div>`;
+  grid.innerHTML=h;
+}
+function openSupCatalog(supId){ document.getElementById('catSupFil').value=supId; switchTab('catalog'); }
+function openAddSupplier(){
+  ['s-name','s-phone','s-contact','s-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('savSupBtn').onclick=saveSup;
+  document.getElementById('mAddSup').style.display='flex';
+  setTimeout(()=>document.getElementById('s-name').focus(),100);
+}
+function saveSup(){
+  const name=document.getElementById('s-name').value.trim();
+  if(!name){ toast('נא להזין שם ספק','terr'); return; }
+  S.suppliers.push({ id:uid(), name, phone:document.getElementById('s-phone').value.trim(),
+    contact:document.getElementById('s-contact').value.trim(), notes:document.getElementById('s-notes').value.trim(), createdAt:Date.now() });
+  save(); renderAll(); cm('mAddSup'); toast('ספק נוסף ✓');
+}
+function editSup(id){
+  const s=S.suppliers.find(x=>x.id===id); if(!s) return;
+  document.getElementById('s-name').value=s.name;
+  document.getElementById('s-phone').value=s.phone||'';
+  document.getElementById('s-contact').value=s.contact||'';
+  document.getElementById('s-notes').value=s.notes||'';
+  document.getElementById('savSupBtn').onclick=()=>{
+    s.name=document.getElementById('s-name').value.trim()||s.name;
+    s.phone=document.getElementById('s-phone').value.trim();
+    s.contact=document.getElementById('s-contact').value.trim();
+    s.notes=document.getElementById('s-notes').value.trim();
+    save(); renderAll(); cm('mAddSup'); toast('ספק עודכן ✓');
+    document.getElementById('savSupBtn').onclick=saveSup;
+  };
+  document.getElementById('mAddSup').style.display='flex';
+}
+function delSup(id){
+  if(!confirm('למחוק ספק ואת כל מוצריו?')) return;
+  S.suppliers=S.suppliers.filter(s=>s.id!==id);
+  S.products=S.products.filter(p=>p.supplierId!==id);
+  save(); renderAll(); toast('ספק נמחק');
+}
+
+// ═══════════════════════════════════════════════════════
+//  COLUMN SETTINGS
+// ═══════════════════════════════════════════════════════
+
+// כל העמודות האפשריות — key, תווית, גודל, פונקציה שמחזירה ערך מ-product object
+const ALL_COLUMNS = [
+  { key:'barcode',   label:'ברקוד',        default:true,  render:(p,q)=>p.barcode?`<span class="chip">${hl(p.barcode,q)}</span>`:'—' },
+  { key:'name',      label:'שם מוצר',      default:true,  render:(p,q)=>`<span style="font-weight:700">${hl(p.name,q)}</span>` },
+  { key:'supplier',  label:'ספק',          default:true,  render:(p,q,sm)=>`<span style="color:var(--text2)">${sm[p.supplierId]||'—'}</span>` },
+  { key:'price',     label:'מחיר עלות',    default:true,  render:(p)=>`<span style="font-weight:800;color:var(--accent);font-size:15px">${fmt(p.price)}</span>` },
+  { key:'sellPrice', label:'מחיר מכירה',  default:true,  render:(p)=>p.sellPrice>0?`<span style="font-weight:800;color:var(--green);font-size:15px">${fmt(p.sellPrice)}</span>`:'<span style="color:var(--text3)">—</span>' },
+  { key:'margin',    label:'רווח',         default:true,  render:(p)=>{ if(!p.price||!p.sellPrice) return '<span style="color:var(--text3)">—</span>'; const m=p.sellPrice-p.price; const pct=(m/p.price*100).toFixed(1); return `<span style="font-weight:700;color:${m>=0?'var(--green)':'var(--red)'}">₪${m.toFixed(2)} (${pct}%)</span>`; } },
+  { key:'unit',      label:'יחידה',        default:false, render:(p)=>`<span style="color:var(--text2)">${p.unit||'—'}</span>` },
+  { key:'category',  label:'קטגוריה',      default:false, render:(p)=>`<span style="color:var(--text2);font-size:12px">${p.category||'—'}</span>` },
+  { key:'updatedAt', label:'עדכון אחרון',  default:false, render:(p)=>`<span style="color:var(--text3);font-size:11px">${new Date(p.updatedAt||p.createdAt).toLocaleDateString('he-IL')}</span>` },
+  { key:'actions',   label:'פעולות',       default:true,  render:(p)=>`<div style="display:flex;gap:4px;"><button class="btn-icon" onclick="openEditProduct('${p.id}')">✏️</button><button class="btn-icon" style="color:var(--red)" onclick="delProd('${p.id}')">🗑</button></div>` },
+];
+
+// מחזיר את העמודות הפעילות לספק — ברירת מחדל אם אין הגדרה
+function getSupplierCols(supId) {
+  const sup = S.suppliers.find(s => s.id === supId);
+  if (sup && sup.columns && sup.columns.length) return sup.columns;
+  return ALL_COLUMNS.filter(c => c.default).map(c => c.key);
+}
+
+let colSettingSupId = null;
+
+function openColSettings(supId) {
+  colSettingSupId = supId;
+  const sup = S.suppliers.find(s => s.id === supId);
+  document.getElementById('colset-supname').textContent = sup?.name || '';
+  const active = getSupplierCols(supId);
+  const list = document.getElementById('colset-list');
+  list.innerHTML = ALL_COLUMNS.map(col => `
+    <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:.15s;"
+      onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+      <input type="checkbox" id="col-${col.key}" ${active.includes(col.key)?'checked':''} 
+        style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;"
+        ${col.key==='name'?'disabled title="עמודת שם חובה"':''}>
+      <span style="font-weight:${active.includes(col.key)?'700':'400'};font-size:14px;">${col.label}</span>
+      ${col.key==='name'?'<span style="font-size:11px;color:var(--text3);margin-right:auto;">חובה</span>':''}
+    </label>
+  `).join('');
+  document.getElementById('mColSettings').style.display = 'flex';
+}
+
+function openColSettingsFromCatalog() {
+  const supId = document.getElementById('catSupFil').value;
+  if (!supId) { toast('בחר ספק תחילה','terr'); return; }
+  openColSettings(supId);
+}
+
+function saveColSettings() {
+  const sup = S.suppliers.find(s => s.id === colSettingSupId);
+  if (!sup) return;
+  sup.columns = ALL_COLUMNS.map(c => c.key).filter(k => {
+    const el = document.getElementById('col-' + k);
+    return el && el.checked;
+  });
+  // שם תמיד פעיל
+  if (!sup.columns.includes('name')) sup.columns.unshift('name');
+  save(); cm('mColSettings'); renderCatalog();
+  toast('הגדרות עמודות נשמרו ✓');
+}
+
+// ═══════════════════════════════════════════════════════
+//  CATALOG
+// ═══════════════════════════════════════════════════════
+function renderCatalog(){
+  const supId=document.getElementById('catSupFil').value;
+  const q=document.getElementById('catSearch').value.trim().toLowerCase();
+  const sup=S.suppliers.find(s=>s.id===supId);
+  document.getElementById('cat-title').textContent=sup?`קטלוג: ${sup.name}`:'קטלוג מוצרים';
+
+  // הצג/הסתר כפתור עמודות
+  document.getElementById('catColBtn').style.display = supId ? '' : 'none';
+
+  let prods=S.products;
+  if(supId) prods=prods.filter(p=>p.supplierId===supId);
+  prods=prods.filter(p=>p.barcode&&p.barcode.trim()!=''); // רק מוצרים עם ברקוד
+  if(q) prods=prods.filter(p=>p.name.toLowerCase().includes(q)||(p.barcode||'').toLowerCase().includes(q));
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  if(!prods.length){
+    document.getElementById('catTable').innerHTML=`<div class="empty"><div class="empty-icon">📦</div><div class="empty-title">אין מוצרים</div><div class="empty-sub">ייבא קובץ, PDF מחירון, או הוסף ידנית</div></div>`; return;
+  }
+
+  // עמודות פעילות לספק הנבחר (או ברירת מחדל אם כל הספקים)
+  const activeCols = supId ? getSupplierCols(supId) : ALL_COLUMNS.filter(c=>c.default).map(c=>c.key);
+  const cols = ALL_COLUMNS.filter(c => activeCols.includes(c.key));
+
+  let h=`<div class="twrap"><table><thead><tr>
+    ${cols.map(c=>`<th>${c.label}</th>`).join('')}
+  </tr></thead><tbody>`;
+  prods.forEach(p=>{
+    h+=`<tr>${cols.map(c=>`<td>${c.render(p,q,supMap)}</td>`).join('')}</tr>`;
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('catTable').innerHTML=h;
+}
+
+function openAddProduct(supId,bc,name,price,sell){
+  document.getElementById('p-id').value='';
+  document.getElementById('p-barcode').value=bc||'';
+  document.getElementById('p-name').value=name||'';
+  document.getElementById('p-price').value=price||'';
+  document.getElementById('p-sell').value=sell||'';
+  document.getElementById('p-unit').value='';
+  document.getElementById('mProdTitle').innerHTML='הוספת מוצר <span class="mclose" onclick="cm(\'mProduct\')">✕</span>';
+  if(supId) document.getElementById('p-sup').value=supId;
+  document.getElementById('mProduct').style.display='flex';
+  calcMargin();
+}
+function openEditProduct(id){
+  const p=S.products.find(x=>x.id===id); if(!p) return;
+  document.getElementById('p-id').value=id;
+  document.getElementById('p-barcode').value=p.barcode||'';
+  document.getElementById('p-name').value=p.name;
+  document.getElementById('p-price').value=p.price;
+  document.getElementById('p-sell').value=p.sellPrice||'';
+  document.getElementById('p-unit').value=p.unit||'';
+  document.getElementById('p-sup').value=p.supplierId;
+  document.getElementById('mProdTitle').innerHTML='עריכת מוצר <span class="mclose" onclick="cm(\'mProduct\')">✕</span>';
+  document.getElementById('mProduct').style.display='flex';
+  calcMargin();
+}
+function calcMargin(){
+  const cost=parseFloat(document.getElementById('p-price').value)||0;
+  const sell=parseFloat(document.getElementById('p-sell').value)||0;
+  const el=document.getElementById('p-margin');
+  if(!cost||!sell){ el.textContent='—'; el.style.color='var(--text2)'; return; }
+  const margin=sell-cost;
+  const pct=(margin/cost*100).toFixed(1);
+  el.textContent=`₪${margin.toFixed(2)} (${pct}%)`;
+  el.style.color=margin>=0?'var(--green)':'var(--red)';
+}
+
+function saveProd(){
+  const id=document.getElementById('p-id').value;
+  const name=document.getElementById('p-name').value.trim();
+  const price=parseFloat(document.getElementById('p-price').value);
+  const sellPrice=parseFloat(document.getElementById('p-sell').value)||0;
+  const supId=document.getElementById('p-sup').value;
+  if(!name||isNaN(price)||!supId){ toast('נא למלא שם, מחיר וספק','terr'); return; }
+  if(id){
+    const p=S.products.find(x=>x.id===id);
+    p.barcode=document.getElementById('p-barcode').value.trim();
+    p.name=name; p.price=price; p.sellPrice=sellPrice;
+    p.unit=document.getElementById('p-unit').value.trim();
+    p.supplierId=supId; p.updatedAt=Date.now();
+  } else {
+    S.products.push({ id:uid(), supplierId:supId, barcode:document.getElementById('p-barcode').value.trim(),
+      name, price, sellPrice, unit:document.getElementById('p-unit').value.trim(), createdAt:Date.now(), updatedAt:Date.now() });
+  }
+  save(); renderCatalog(); cm('mProduct'); toast('מוצר נשמר ✓');
+}
+function delProd(id){
+  if(!confirm('למחוק מוצר זה?')) return;
+  S.products=S.products.filter(p=>p.id!==id); save(); renderCatalog(); toast('מוצר נמחק');
+}
+
+// ═══════════════════════════════════════════════════════
+//  IMPORT MODAL
+// ═══════════════════════════════════════════════════════
+function openImportModal(){
+  pendingImport=null;
+  document.getElementById('imp-preview') && (document.getElementById('imp-preview').style='');
+  document.getElementById('csv-preview').style.display='none';
+  document.getElementById('pl-preview').style.display='none';
+  document.getElementById('imp-actions').style.display='none';
+  document.getElementById('csv-prog-wrap').style.display='none';
+  document.getElementById('pl-prog-wrap').style.display='none';
+  setImportMethod('csv');
+  document.getElementById('mImport').style.display='flex';
+}
+function setImportMethod(m){
+  document.getElementById('imp-csv-sec').style.display=m==='csv'?'':'none';
+  document.getElementById('imp-pdf-sec').style.display=m==='pdf'?'':'none';
+  document.getElementById('imeth-csv').classList.toggle('active',m==='csv');
+  document.getElementById('imeth-pdf').classList.toggle('active',m==='pdf');
+}
+function checkImportSup(){ if(!document.getElementById('imp-sup').value) toast('בחר ספק תחילה','terr'); }
+
+// ── CSV/EXCEL ──
+function handleCSV(e){
+  const f=e.target.files[0]; if(!f) return;
+  if(!document.getElementById('imp-sup').value){ toast('בחר ספק תחילה','terr'); e.target.value=''; return; }
+  const ext=f.name.split('.').pop().toLowerCase();
+  setProg('csv',5,'קורא קובץ...');
+  if(ext==='csv'){
+    Papa.parse(f,{ header:true, skipEmptyLines:true, complete:r=>{ setProg('csv',100,''); showCSVPreview(r.data); e.target.value=''; } });
+  } else {
+    const r=new FileReader(); r.onload=ev=>{
+      const wb=XLSX.read(ev.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      showCSVPreview(XLSX.utils.sheet_to_json(ws,{defval:''}));
+      e.target.value='';
+    }; r.readAsBinaryString(f);
+  }
+}
+function showCSVPreview(rows){
+  if(!rows.length){ toast('קובץ ריק','terr'); return; }
+  const sample=rows[0];
+  const keys=Object.keys(sample);
+
+  // חיפוש עמודה — רשימת מועמדים לפי סדר עדיפות
+  // מחפש: 1. התאמה מדויקת  2. מתחיל ב  3. מכיל
+  const fk=(cands)=>{
+    for(const c of cands){
+      const exact=keys.find(k=>k.trim()===c);
+      if(exact) return exact;
+    }
+    for(const c of cands){
+      const starts=keys.find(k=>k.trim().startsWith(c));
+      if(starts) return starts;
+    }
+    for(const c of cands){
+      const contains=keys.find(k=>k.includes(c));
+      if(contains) return contains;
+    }
+    return null;
+  };
+
+  // סדר העדיפויות קריטי — המדויק ביותר קודם
+  const bk  = fk(['ברקוד','barcode','upc','ean','מק"ט','מקט']);
+  const nk  = fk(['שם פריט','שם מוצר','שם','product name','name','תיאור','פריט','item','מוצר']);
+  const pk  = fk(['מחיר עלות','מחיר ספק','מחיר לקוח','מחיר מחירון','עלות','price','cost','מחיר']);
+  const uk  = fk(['יחידה','unit','אריזה','pack']);
+  const catk= fk(['קטגוריה ראשית','קטגוריה','category']);
+  const idk = fk(['קוד פריט','קוד','מספר פריט','sku','id']);
+  const cat2k=fk(['קטגוריה משנית','subcategory']);
+  const supk= fk(['ספק','supplier','vendor']);
+
+  if(!nk){ toast('לא ניתן לזהות עמודת שם — ודא שיש עמודת "שם פריט" או "שם מוצר"','terr'); return; }
+
+  console.log('עמודות שזוהו:', { ברקוד:bk, שם:nk, מחיר:pk, יחידה:uk, קטגוריה:catk, קטגוריהמשנית:cat2k, קוד:idk, ספק:supk });
+
+  const parsed=rows.map(r=>{
+    const barcode  = (bk && r[bk]) ? String(r[bk]).trim() : ''; // רק ברקוד אמיתי בלבד
+    const name     = String(r[nk]||'').trim();
+    const rawPrice = pk ? r[pk] : null;
+    const price    = rawPrice!=null ? parseFloat(String(rawPrice).replace(/[^\d.]/g,'')) : NaN;
+    // מחיר מכירה — מחיר לצרכן
+    const sellKey  = fk(['מחיר לצרכן','מחיר קמעונאי','מחיר מכירה','retail price','sell price','selling price']);
+    const rawSell  = sellKey ? r[sellKey] : null;
+    const sellPrice= rawSell!=null ? parseFloat(String(rawSell).replace(/[^\d.]/g,'')) : NaN;
+    const unit     = String(r[uk]||'').trim();
+    const cat      = catk ? String(r[catk]||'').trim() : '';
+    const cat2     = cat2k ? String(r[cat2k]||'').trim() : '';
+    const category = [cat, cat2].filter(Boolean).join(' › ');
+    const supName  = supk ? String(r[supk]||'').trim() : '';
+    return { barcode, name, price, sellPrice, unit, category, supName };
+  }).filter(r=>r.name && r.barcode && r.barcode.trim()!=='' && r.barcode.length>=6);
+
+  if(!parsed.length){ toast('לא נמצאו שורות עם שם מוצר וברקוד תקין','terr'); return; }
+
+  pendingImport={ rows:parsed, source:'csv' };
+
+  const detectedCols=[
+    nk&&`שם: "${nk}"`, bk&&`ברקוד: "${bk}"`, pk&&`מחיר: "${pk}"`,
+    catk&&`קטגוריה: "${catk}"`, uk&&`יחידה: "${uk}"`
+  ].filter(Boolean).join(' · ');
+
+  const preview=document.getElementById('csv-preview');
+  const show=parsed.slice(0,8);
+  preview.style.display='';
+  preview.innerHTML=`
+    <div class="alert alert-green" style="flex-direction:column;align-items:flex-start;gap:4px;">
+      <div>✅ זוהו <strong>${parsed.length}</strong> מוצרים מתוך ${rows.length} שורות</div>
+      <div style="font-size:11px;opacity:.8;">עמודות: ${detectedCols}</div>
+    </div>
+    <div class="twrap"><table>
+    <thead><tr><th>ברקוד</th><th>שם מוצר</th><th>מחיר עלות</th><th>קטגוריה</th><th>יחידה</th></tr></thead><tbody>
+    ${show.map(r=>`<tr>
+      <td><span class="chip">${r.barcode||'—'}</span></td>
+      <td style="font-weight:700">${r.name}</td>
+      <td style="color:var(--accent);font-weight:700">${isNaN(r.price)||r.price===0?'—':fmt(r.price)}</td>
+      <td style="color:var(--text2);font-size:12px">${r.category||'—'}</td>
+      <td>${r.unit||'—'}</td>
+    </tr>`).join('')}
+    ${parsed.length>8?`<tr><td colspan="5" style="color:var(--text2);text-align:center;font-size:12px">... ועוד ${parsed.length-8} מוצרים</td></tr>`:''}
+    </tbody></table></div>`;
+  document.getElementById('imp-actions').style.display='flex';
+}
+
+// ── PDF PRICE LIST ──
+async function handlePriceListPDF(e){
+  const f=e.target.files[0]; if(!f) return;
+  const supId=document.getElementById('imp-sup').value;
+  if(!supId){ toast('בחר ספק תחילה','terr'); e.target.value=''; return; }
+  setProg('pl',10,'קורא PDF...');
+  try{
+    const ab=await f.arrayBuffer(); setProg('pl',30,'מחלץ טקסט...');
+    const pdf=await pdfjsLib.getDocument(ab).promise;
+    let text='';
+    for(let i=1;i<=pdf.numPages;i++){
+      const pg=await pdf.getPage(i);
+      const c=await pg.getTextContent();
+      text+=c.items.map(it=>it.str).join(' ')+'\n';
+      setProg('pl',30+Math.floor(i/pdf.numPages*30),'');
+    }
+    setProg('pl',65,'שולח ל-AI לניתוח...');
+    const supName=S.suppliers.find(s=>s.id===supId)?.name||'ספק';
+    const prompt=`אתה עוזר לחלץ מחירונים מ-PDF.
+הטקסט הגולמי של מחירון הספק "${supName}":
+${text.slice(0,7000)}
+
+המשימה: חלץ את כל המוצרים.
+החזר JSON בלבד (ללא markdown), פורמט:
+{"items":[{"barcode":"ברקוד או null","name":"שם מוצר","price":מחיר_מספרי,"unit":"יחידה או null"}]}
+אם אין ברקוד — null. מחיר חייב להיות מספר (לא מחרוזת). אם מחיר לא ברור — 0.`;
+    const res=await callAI(prompt,3000);
+    setProg('pl',90,'מעבד תוצאות...');
+    const clean=res.replace(/```json|```/g,'').trim();
+    const data=JSON.parse(clean);
+    const parsed=(data.items||[]).filter(r=>r.name);
+    pendingImport={rows:parsed,source:'pdf'};
+    setProg('pl',100,'הושלם ✓');
+    const preview=document.getElementById('pl-preview');
+    const show=parsed.slice(0,5);
+    preview.style.display='';
+    preview.innerHTML=`
+      <div class="alert alert-green">✅ AI זיהה ${parsed.length} מוצרים מה-PDF</div>
+      <div class="twrap"><table>
+      <thead><tr><th>ברקוד</th><th>שם</th><th>מחיר</th><th>יחידה</th></tr></thead><tbody>
+      ${show.map(r=>`<tr><td>${r.barcode||'—'}</td><td>${r.name}</td><td>${isNaN(r.price)?'?':fmt(r.price)}</td><td>${r.unit||'—'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    document.getElementById('imp-actions').style.display='flex';
+    setTimeout(()=>document.getElementById('pl-prog-wrap').style.display='none',2000);
+  }catch(err){
+    document.getElementById('pl-prog-wrap').style.display='none';
+    toast('שגיאה: '+err.message,'terr'); console.error(err);
+  }
+  e.target.value='';
+}
+
+function confirmImport(){
+  const supId=document.getElementById('imp-sup').value;
+  if(!supId||!pendingImport){ toast('בחר ספק','terr'); return; }
+  let added=0,updated=0;
+  pendingImport.rows.forEach(r=>{
+    const bc=String(r.barcode||'').trim();
+    const nm=String(r.name||'').trim();
+    const pr=parseFloat(r.price);
+    const sp=parseFloat(r.sellPrice)||0;
+    const ut=String(r.unit||'').trim();
+    const cat=String(r.category||r.cat||'').trim();
+    if(!nm||!bc||bc.length<6) return; // דלג על מוצרים בלי ברקוד תקין
+    const ex=S.products.find(p=>p.supplierId===supId&&((bc&&p.barcode===bc)||(nm&&p.name===nm)));
+    if(ex){
+      if(!isNaN(pr)&&pr>0) ex.price=pr;
+      if(sp>0) ex.sellPrice=sp;
+      if(nm) ex.name=nm; if(bc) ex.barcode=bc; if(ut) ex.unit=ut; if(cat) ex.category=cat;
+      ex.updatedAt=Date.now(); updated++;
+    } else {
+      S.products.push({id:uid(),supplierId:supId,barcode:bc,name:nm,
+        price:isNaN(pr)?0:pr,sellPrice:sp,unit:ut,category:cat,createdAt:Date.now(),updatedAt:Date.now()});
+      added++;
+    }
+  });
+  save(); renderCatalog(); cm('mImport'); pendingImport=null;
+  toast(`✓ ${added} חדשים, ${updated} עודכנו`);
+}
+
+function setProg(which,pct,txt){
+  const wrap=document.getElementById(which+'-prog-wrap');
+  const bar=document.getElementById(which+'-prog-bar');
+  const label=document.getElementById(which+'-prog-txt');
+  wrap.style.display=''; bar.style.width=pct+'%';
+  if(txt) label.textContent=txt;
+}
+
+// ═══════════════════════════════════════════════════════
+//  INVOICE COMPARISON
+// ═══════════════════════════════════════════════════════
+function setInvSrc(src){
+  document.getElementById('inv-pdf-sec').style.display=src==='pdf'?'':'none';
+  document.getElementById('inv-gmail-sec').style.display=src==='gmail'?'':'none';
+  document.getElementById('isrc-pdf').classList.toggle('active',src==='pdf');
+}
+async function handleInvoicePDF(e){
+  const f=e.target.files[0]; if(!f) return;
+  const supId=document.getElementById('invSup').value;
+  if(!supId){ toast('בחר ספק תחילה','terr'); e.target.value=''; return; }
+  const pw=document.getElementById('inv-prog-wrap');
+  const pb=document.getElementById('inv-prog-bar');
+  const pt=document.getElementById('inv-prog-txt');
+  pw.style.display=''; pt.textContent='קורא PDF...'; pb.style.width='10%';
+  try{
+    const ab=await f.arrayBuffer(); pb.style.width='25%';
+    const pdf=await pdfjsLib.getDocument(ab).promise;
+    let text='';
+    for(let i=1;i<=pdf.numPages;i++){
+      const pg=await pdf.getPage(i);
+      const c=await pg.getTextContent();
+      text+=c.items.map(it=>it.str).join(' ')+'\n';
+      pb.style.width=(25+Math.floor(i/pdf.numPages*35))+'%';
+    }
+    pt.textContent='מנתח עם AI...'; pb.style.width='65%';
+    const result=await analyzeInvoice(text,supId,f.name);
+    pb.style.width='100%'; pt.textContent='הושלם ✓';
+    setTimeout(()=>pw.style.display='none',1500);
+    showInvoiceResults(result,supId);
+  }catch(err){
+    pw.style.display='none'; toast('שגיאה: '+err.message,'terr'); console.error(err);
+  }
+  e.target.value='';
+}
+
+async function analyzeInvoice(text,supId,filename){
+  const supName=S.suppliers.find(s=>s.id===supId)?.name||'ספק';
+  // שלח קטלוג עם ברקוד בעדיפות — ה-AI ישווה לפי ברקוד
+  const catalog=S.products.filter(p=>p.supplierId===supId)
+    .map(p=>`ברקוד:${p.barcode||'NOBC'} | שם:${p.name} | מחיר:${p.price}`).join('\n');
+  const prompt=`אתה מערכת השוואת חשבוניות עסקיות. השוואה לפי ברקוד בעיקר, שם כגיבוי.
+ספק: ${supName} | קובץ: ${filename}
+
+טקסט החשבונית:
+${text.slice(0,6000)}
+
+קטלוג המחירים שלי (ברקוד | שם | מחיר):
+${catalog||'(ריק)'}
+
+לכל פריט בחשבונית:
+- name: שם המוצר כפי שמופיע בחשבונית
+- barcode: ברקוד אם קיים בחשבונית, אחרת null
+- quantity: כמות (מספר, ברירת מחדל 1)
+- invoicePrice: מחיר יחידה בחשבונית (מספר)
+- catalogPrice: מחיר מהקטלוג שלי — התאם לפי ברקוד קודם, אחר כך לפי שם. null אם לא נמצא.
+- diffPercent: ((invoicePrice-catalogPrice)/catalogPrice*100) מעוגל לעשרית. null אם אין catalogPrice.
+- status: "ok" (|הפרש|<1% או catalogPrice=0), "high" (invoicePrice>catalogPrice ב>1% וcatalogPrice>0), "low" (invoicePrice<catalogPrice ב>1% וcatalogPrice>0), "new" (לא נמצא בקטלוג)
+- אם catalogPrice=0 ו-invoicePrice>0 — סמן status="ok" וציין diffPercent=0 (יעודכן אוטומטי)
+- matchedBy: "barcode" / "name" / "none"
+
+החזר JSON בלבד ללא markdown:
+{"invoiceDate":"","invoiceNumber":"","totalInvoice":null,"items":[...]}`;
+  const raw=await callAI(prompt,4000);
+  return JSON.parse(raw.replace(/```json|```/g,'').trim());
+}
+
+function showInvoiceResults(res,supId){
+  const items=res.items||[];
+  const supName=S.suppliers.find(s=>s.id===supId)?.name||'ספק';
+  const nOk   =items.filter(i=>i.status==='ok').length;
+  const nHigh =items.filter(i=>i.status==='high').length;
+  const nLow  =items.filter(i=>i.status==='low').length;
+  const nNew  =items.filter(i=>i.status==='new').length;
+  const now   =Date.now();
+
+  // ── 0. מחיר 0 בקטלוג → עדכן אוטומטית למחיר החשבונית ──
+  let autoUpdated=0;
+  items.filter(i=>i.catalogPrice===0 && i.invoicePrice>0).forEach(item=>{
+    const prod=S.products.find(p=>
+      p.supplierId===supId &&
+      ((item.barcode&&p.barcode===item.barcode)||(p.name===item.name))
+    );
+    if(prod && (prod.price===0||!prod.price)){
+      prod.price=item.invoicePrice;
+      prod.updatedAt=Date.now();
+      // עדכן סטטוס ל-ok כדי שלא יכנס לdisputes
+      item.status='ok';
+      item.diffPercent=0;
+      autoUpdated++;
+    }
+  });
+
+  // ── 1. מוצרים חדשים → newProducts (30 יום) ──
+  items.filter(i=>i.status==='new').forEach(item=>{
+    const already=S.newProducts.find(p=>(item.barcode&&p.barcode===item.barcode)||p.name===item.name);
+    if(!already) S.newProducts.push({
+      id:uid(), supplierId:supId,
+      barcode:item.barcode||'', name:item.name,
+      invoicePrice:item.invoicePrice, detectedAt:now
+    });
+  });
+
+  // ── 2. חריגות מחיר → disputes (ממתינות להחלטה) ──
+  items.filter(i=>i.status==='high'||i.status==='low').forEach(item=>{
+    // מצא את המוצר בקטלוג
+    const prod=S.products.find(p=>
+      p.supplierId===supId &&
+      ((item.barcode&&p.barcode===item.barcode)||(p.name===item.name))
+    );
+    const already=S.disputes&&S.disputes.find(d=>
+      d.supplierId===supId &&
+      ((item.barcode&&d.barcode===item.barcode)||(d.name===item.name))
+    );
+    if(!already){
+      if(!S.disputes) S.disputes=[];
+      S.disputes.push({
+        id:uid(), supplierId:supId,
+        productId: prod?.id||null,
+        barcode: item.barcode||'',
+        name: item.name,
+        catalogPrice: item.catalogPrice,
+        invoicePrice: item.invoicePrice,
+        diffPercent: item.diffPercent,
+        status: item.status,
+        quantity: item.quantity||1,
+        invoiceNumber: res.invoiceNumber||'',
+        invoiceDate: res.invoiceDate||'',
+        detectedAt: now
+      });
+    }
+  });
+
+  save(); updatePip(); updateDispPip();
+  if(autoUpdated>0) toast(`✓ ${autoUpdated} מחירים עודכנו אוטומטית מ-0`,'tok');
+
+  // ── 3. הצג תוצאות ──
+  const div=document.getElementById('inv-results');
+  div.style.display='';
+  const extraCost=items.filter(i=>i.status==='high').reduce((s,i)=>{
+    const d=((i.invoicePrice||0)-(i.catalogPrice||0))*(i.quantity||1); return s+(d>0?d:0);
+  },0);
+
+  let h=`<div style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span style="font-size:16px;font-weight:800;">${supName}</span>
+    ${res.invoiceNumber?`<span class="chip">חשבונית ${res.invoiceNumber}</span>`:''}
+    ${res.invoiceDate?`<span class="chip">${res.invoiceDate}</span>`:''}
+    ${res.totalInvoice?`<span class="chip chip-accent">סה"כ ${fmt(res.totalInvoice)}</span>`:''}
+  </div>
+  <div class="stats-row">
+    <div class="sbox sbox-ok"><div class="sbox-num">${nOk}</div><div class="sbox-lbl">✓ תקין</div></div>
+    <div class="sbox sbox-bad"><div class="sbox-num">${nHigh}</div><div class="sbox-lbl">⬆ מחיר גבוה</div></div>
+    <div class="sbox sbox-warn"><div class="sbox-num">${nLow}</div><div class="sbox-lbl">⬇ מחיר נמוך</div></div>
+    <div class="sbox sbox-new"><div class="sbox-num">${nNew}</div><div class="sbox-lbl">✨ חדשים</div></div>
+  </div>`;
+
+  if(nHigh>0) h+=`<div class="alert alert-red" style="margin-bottom:12px;">⚠️ ${nHigh} פריטים חויבו ביתר · עלות עודפת משוערת: <strong>₪${extraCost.toFixed(2)}</strong>
+    <button class="btn btn-xs btn-ghost" style="margin-right:auto" onclick="switchTab('disputes')">← לבירור מחיר</button>
+  </div>`;
+  if(nLow>0) h+=`<div class="alert alert-blue" style="margin-bottom:12px;">💡 ${nLow} פריטים זולים מהמחיר בקטלוג (מבצע?) — ממתינים לבירור שלך
+    <button class="btn btn-xs btn-ghost" style="margin-right:auto" onclick="switchTab('disputes')">← לבירור מחיר</button>
+  </div>`;
+
+  const isMob=window.innerWidth<=640;
+  if(!isMob){
+    h+=`<div class="twrap"><table>
+    <thead><tr><th>מוצר</th><th>ברקוד</th><th>כמות</th><th>מחיר חשבונית</th><th>מחיר קטלוג</th><th>הפרש</th><th>סטטוס</th><th></th></tr></thead><tbody>`;
+  }
+
+  items.forEach(item=>{
+    const sb={
+      ok:'<span class="badge-ok">✓ תקין</span>',
+      high:`<span class="badge-high">⬆ +${item.diffPercent?.toFixed(1)||'?'}%</span>`,
+      low:`<span class="badge-low">⬇ ${item.diffPercent?.toFixed(1)||'?'}%</span>`,
+      new:'<span class="badge-new">✨ חדש</span>'
+    }[item.status]||'';
+    const borderColors={ok:'var(--green)',high:'var(--red)',low:'var(--yellow)',new:'var(--accent2)'};
+    let actionBtn='';
+    if(item.status==='new') actionBtn=`<button class="btn btn-sm btn-success" style="flex:1" onclick="addInvProd('${esc(item.name)}','${esc(item.barcode||'')}',${item.invoicePrice||0},'${supId}')">+ הוסף לקטלוג</button>`;
+    else if(item.status==='high'||item.status==='low') actionBtn=`<span style="font-size:11px;color:var(--text3);">← בבירור מחיר</span>`;
+
+    if(isMob){
+      h+=`<div class="mcard" style="border-right:3px solid ${borderColors[item.status]||'var(--border)'}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <span style="font-weight:800;font-size:14px;">${item.name}${item.matchedBy==='name'?'<span style="font-size:10px;color:var(--text3);margin-right:4px;">(שם)</span>':''}</span>
+          ${sb}
+        </div>
+        ${item.barcode?`<div class="mcard-row"><span class="mcard-label">ברקוד</span><span class="mcard-val"><span class="chip">${item.barcode}</span></span></div>`:''}
+        <div class="mcard-row"><span class="mcard-label">מחיר חשבונית</span><span class="mcard-val" style="font-size:16px;font-weight:900">${fmt(item.invoicePrice)}</span></div>
+        ${item.catalogPrice!=null?`<div class="mcard-row"><span class="mcard-label">מחיר קטלוג</span><span class="mcard-val" style="color:var(--text2)">${fmt(item.catalogPrice)}</span></div>`:''}
+        ${item.diffPercent!=null?`<div class="mcard-row"><span class="mcard-label">הפרש</span><span class="mcard-val">${item.diffPercent>0?'+':''}${item.diffPercent.toFixed(1)}% · כמות ${item.quantity||1}</span></div>`:''}
+        ${actionBtn?`<div class="mcard-actions">${actionBtn}</div>`:''}
+      </div>`;
+    } else {
+      h+=`<tr class="inv-${item.status}">
+        <td style="font-weight:700">${item.name}${item.matchedBy==='name'?'<span style="font-size:10px;color:var(--text3);margin-right:4px;">(שם)</span>':''}</td>
+        <td>${item.barcode?`<span class="chip">${item.barcode}</span>`:'—'}</td>
+        <td>${item.quantity||1}</td>
+        <td style="font-weight:800">${fmt(item.invoicePrice)}</td>
+        <td>${item.catalogPrice!=null?fmt(item.catalogPrice):'—'}</td>
+        <td style="font-weight:700">${item.diffPercent!=null?`${item.diffPercent>0?'+':''}${item.diffPercent.toFixed(1)}%`:'—'}</td>
+        <td>${sb}</td>
+        <td>${actionBtn}</td>
+      </tr>`;
+    }
+  });
+  if(!isMob) h+='</tbody></table></div>';
+  div.innerHTML=h;
+}
+
+function esc(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function addInvProd(name,barcode,price,supId){
+  S.products.push({id:uid(),supplierId:supId,barcode,name,price:price||0,unit:'',createdAt:Date.now(),updatedAt:Date.now()});
+  S.newProducts=S.newProducts.filter(p=>p.name!==name&&p.barcode!==barcode);
+  save(); updatePip(); toast(`"${name}" נוסף לקטלוג ✓`);
+}
+
+// ═══════════════════════════════════════════════════════
+//  NEW PRODUCTS
+// ═══════════════════════════════════════════════════════
+function pruneNewProds(){
+  const now=Date.now(); const month=30*24*60*60*1000;
+  if(!S.disputes) S.disputes=[];
+  S.newProducts=S.newProducts.filter(p=>now-p.detectedAt<month);
+}
+function updatePip(){
+  const n=S.newProducts.length;
+  const el=document.getElementById('new-pip'); el.textContent=n; el.style.display=n?'':'none';
+}
+function updateDispPip(){
+  if(!S.disputes) S.disputes=[];
+  const n=S.disputes.length;
+  const el=document.getElementById('disp-pip'); el.textContent=n; el.style.display=n?'':'none';
+}
+function renderNewProds(){
+  const el=document.getElementById('newProdsTable');
+  const items=S.newProducts;
+  if(!items.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">✨</div><div class="empty-title">אין מוצרים חדשים</div><div class="empty-sub">מוצרים שיזוהו בחשבוניות ולא יהיו בקטלוג יופיעו כאן</div></div>`; return; }
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  const isMobile=window.innerWidth<=640;
+  if(isMobile){
+    let h='';
+    items.forEach(p=>{
+      h+=`<div class="mcard">
+        <div class="mcard-title">${p.name}</div>
+        <div class="mcard-row"><span class="mcard-label">ברקוד</span><span class="mcard-val">${p.barcode?`<span class="chip">${p.barcode}</span>`:'—'}</span></div>
+        <div class="mcard-row"><span class="mcard-label">ספק</span><span class="mcard-val" style="color:var(--text2)">${supMap[p.supplierId]||'—'}</span></div>
+        <div class="mcard-row"><span class="mcard-label">מחיר בחשבונית</span><span class="mcard-val" style="color:var(--accent);font-size:16px">${fmt(p.invoicePrice)}</span></div>
+        <div class="mcard-row"><span class="mcard-label">זוהה</span><span class="mcard-val" style="color:var(--text3);font-size:12px">${new Date(p.detectedAt).toLocaleDateString('he-IL')}</span></div>
+        <div class="mcard-actions">
+          <button class="btn btn-sm btn-success" style="flex:1" onclick="addInvProd('${esc(p.name)}','${esc(p.barcode||'')}',${p.invoicePrice},'${p.supplierId}')">+ הוסף לקטלוג</button>
+          <button class="btn btn-sm btn-ghost" onclick="dismissNew('${p.id}')">✕ בטל</button>
+        </div>
+      </div>`;
+    });
+    el.innerHTML=h;
+  } else {
+    let h=`<div class="twrap"><table><thead><tr><th>שם מוצר</th><th>ברקוד</th><th>ספק</th><th>מחיר בחשבונית</th><th>זוהה</th><th>פעולות</th></tr></thead><tbody>`;
+    items.forEach(p=>{
+      h+=`<tr>
+        <td style="font-weight:700">${p.name}</td>
+        <td>${p.barcode?`<span class="chip">${p.barcode}</span>`:'—'}</td>
+        <td style="color:var(--text2)">${supMap[p.supplierId]||'—'}</td>
+        <td style="color:var(--accent);font-weight:800">${fmt(p.invoicePrice)}</td>
+        <td style="color:var(--text3);font-size:11px">${new Date(p.detectedAt).toLocaleDateString('he-IL')}</td>
+        <td style="display:flex;gap:5px;">
+          <button class="btn btn-xs btn-success" onclick="addInvProd('${esc(p.name)}','${esc(p.barcode||'')}',${p.invoicePrice},'${p.supplierId}')">+ הוסף לקטלוג</button>
+          <button class="btn btn-xs btn-ghost" onclick="dismissNew('${p.id}')">✕</button>
+        </td>
+      </tr>`;
+    });
+    h+='</tbody></table></div>';
+    el.innerHTML=h;
+  }
+}
+function dismissNew(id){ S.newProducts=S.newProducts.filter(p=>p.id!==id); save(); updatePip(); renderNewProds(); }
+
+// ═══════════════════════════════════════════════════════
+//  DISPUTES — בירור מחיר
+// ═══════════════════════════════════════════════════════
+function renderDisputes(){
+  if(!S.disputes) S.disputes=[];
+  const el=document.getElementById('disputesTable');
+  const items=S.disputes;
+  if(!items.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><div class="empty-title">אין חריגות מחיר פתוחות</div><div class="empty-sub">חריגות מחיר שיזוהו בחשבוניות יופיעו כאן לאישורך</div></div>`; return;
+  }
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+
+  // קבץ לפי חשבונית
+  const byInvoice={};
+  items.forEach(d=>{
+    const key=(d.invoiceNumber||'ללא מספר')+'|'+(d.invoiceDate||'');
+    if(!byInvoice[key]) byInvoice[key]={ invoiceNumber:d.invoiceNumber, invoiceDate:d.invoiceDate, supId:d.supplierId, items:[] };
+    byInvoice[key].items.push(d);
+  });
+
+  let h='';
+  Object.values(byInvoice).forEach(grp=>{
+    const supName=supMap[grp.supId]||'ספק';
+    const extraTotal=grp.items.filter(d=>d.status==='high').reduce((s,d)=>s+((d.invoicePrice-d.catalogPrice)*(d.quantity||1)),0);
+    h+=`<div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <span style="font-weight:800;font-size:15px;">${supName}</span>
+        ${grp.invoiceNumber?`<span class="chip">חשבונית ${grp.invoiceNumber}</span>`:''}
+        ${grp.invoiceDate?`<span class="chip">${grp.invoiceDate}</span>`:''}
+        ${extraTotal>0?`<span class="chip" style="background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3);color:var(--red);">יתר: ₪${extraTotal.toFixed(2)}</span>`:''}
+        <div style="margin-right:auto;display:flex;gap:6px;">
+          <button class="btn btn-xs btn-success" onclick="approveAll('${grp.invoiceNumber||''}','${grp.supId}')">✓ אשר הכל</button>
+          <button class="btn btn-xs btn-danger" onclick="rejectAll('${grp.invoiceNumber||''}','${grp.supId}')">✕ דחה הכל</button>
+        </div>
+      </div>
+      ${window.innerWidth<=640 ? '' : `<div class="twrap"><table>
+      <thead><tr><th>מוצר</th><th>ברקוד</th><th>מחיר קטלוג</th><th>מחיר חשבונית</th><th>הפרש</th><th>כמות</th><th>עלות עודפת</th><th>החלטה</th></tr></thead><tbody>`}`;
+
+    grp.items.forEach(d=>{
+      const isHigh=d.status==='high';
+      const extra=((d.invoicePrice-d.catalogPrice)*(d.quantity||1));
+      const extraFmt=extra>0?`<span style="color:var(--red);font-weight:700;">+₪${extra.toFixed(2)}</span>`:`<span style="color:var(--green);font-weight:700;">₪${extra.toFixed(2)}</span>`;
+      const borderColor=isHigh?'var(--red)':'var(--green)';
+      if(window.innerWidth<=640){
+        h+=`<div class="mcard" style="border-right:3px solid ${borderColor}">
+          <div class="mcard-title">${d.name}</div>
+          <div class="mcard-row"><span class="mcard-label">ברקוד</span><span class="mcard-val">${d.barcode?`<span class="chip">${d.barcode}</span>`:'—'}</span></div>
+          <div class="mcard-row"><span class="mcard-label">מחיר קטלוג</span><span class="mcard-val" style="color:var(--text2)">${fmt(d.catalogPrice)}</span></div>
+          <div class="mcard-row"><span class="mcard-label">מחיר חשבונית</span><span class="mcard-val" style="color:${borderColor};font-size:16px;font-weight:900">${fmt(d.invoicePrice)}</span></div>
+          <div class="mcard-row"><span class="mcard-label">הפרש</span><span class="mcard-val">${d.diffPercent!=null?`${d.diffPercent>0?'+':''}${d.diffPercent.toFixed(1)}%`:'—'} · כמות ${d.quantity||1} · ${extraFmt}</span></div>
+          <div class="mcard-actions">
+            <button class="btn btn-sm btn-success" style="flex:1" onclick="approveDispute('${d.id}')">✓ עדכן מחיר</button>
+            <button class="btn btn-sm btn-danger" style="flex:1" onclick="rejectDispute('${d.id}')">✕ השאר</button>
+          </div>
+        </div>`;
+      } else {
+        h+=`<tr class="inv-${d.status}" id="disp-row-${d.id}">
+          <td style="font-weight:700">${d.name}</td>
+          <td>${d.barcode?`<span class="chip">${d.barcode}</span>`:'—'}</td>
+          <td style="color:var(--text2)">${fmt(d.catalogPrice)}</td>
+          <td style="font-weight:800;color:${borderColor}">${fmt(d.invoicePrice)}</td>
+          <td style="font-weight:700">${d.diffPercent!=null?`${d.diffPercent>0?'+':''}${d.diffPercent.toFixed(1)}%`:'—'}</td>
+          <td>${d.quantity||1}</td>
+          <td>${extraFmt}</td>
+          <td><div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn btn-xs btn-success" onclick="approveDispute('${d.id}')">✓ עדכן מחיר</button>
+            <button class="btn btn-xs btn-danger" onclick="rejectDispute('${d.id}')">✕ השאר</button>
+          </div></td>
+        </tr>`;
+      }
+    });
+    h+=window.innerWidth<=640 ? '</div>' : '</tbody></table></div></div>';
+  });
+  el.innerHTML=h;
+}
+
+function approveDispute(id){
+  if(!S.disputes) return;
+  const d=S.disputes.find(x=>x.id===id); if(!d) return;
+  // עדכן מחיר בקטלוג
+  if(d.productId){
+    const prod=S.products.find(p=>p.id===d.productId);
+    if(prod){ prod.price=d.invoicePrice; prod.updatedAt=Date.now(); }
+  } else {
+    // נסה למצוא לפי ברקוד/שם
+    const prod=S.products.find(p=>p.supplierId===d.supplierId&&((d.barcode&&p.barcode===d.barcode)||p.name===d.name));
+    if(prod){ prod.price=d.invoicePrice; prod.updatedAt=Date.now(); }
+  }
+  S.disputes=S.disputes.filter(x=>x.id!==id);
+  save(); updateDispPip(); renderDisputes();
+  toast(`מחיר עודכן ל-${fmt(d.invoicePrice)} ✓`,'tok');
+}
+
+function rejectDispute(id){
+  if(!S.disputes) return;
+  S.disputes=S.disputes.filter(x=>x.id!==id);
+  save(); updateDispPip(); renderDisputes();
+  toast('מחיר קטלוג נשאר ללא שינוי');
+}
+
+function approveAll(invoiceNumber,supId){
+  if(!S.disputes) return;
+  const toApprove=S.disputes.filter(d=>d.supplierId===supId&&(d.invoiceNumber||'')===(invoiceNumber||''));
+  toApprove.forEach(d=>approveDispute(d.id));
+}
+
+function rejectAll(invoiceNumber,supId){
+  if(!S.disputes) return;
+  S.disputes=S.disputes.filter(d=>!(d.supplierId===supId&&(d.invoiceNumber||'')===(invoiceNumber||'')));
+  save(); updateDispPip(); renderDisputes();
+  toast('כל החריגות נדחו — מחירי קטלוג נשארו');
+}
+
+function dismissAllDisputes(){
+  if(!confirm('למחוק את כל הבירורים הפתוחים?')) return;
+  S.disputes=[]; save(); updateDispPip(); renderDisputes();
+}
+
+// ═══════════════════════════════════════════════════════
+//  GLOBAL SEARCH
+// ═══════════════════════════════════════════════════════
+function runGlobalSearch(){
+  const q=document.getElementById('gSearch').value.trim().toLowerCase();
+  const supId=document.getElementById('gSearchSup').value;
+  const el=document.getElementById('gSearchResults');
+  if(!q){ el.innerHTML=''; return; }
+  let prods=S.products.filter(p=>p.name.toLowerCase().includes(q)||(p.barcode||'').toLowerCase().includes(q));
+  if(supId) prods=prods.filter(p=>p.supplierId===supId);
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  if(!prods.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">לא נמצאו תוצאות</div></div>`; return; }
+  const isMob=window.innerWidth<=640;
+  let h='';
+  if(isMob){
+    prods.forEach(p=>{
+      h+=`<div class="mcard">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <span style="font-weight:800;font-size:15px;">${hl(p.name,q)}</span>
+          <div style="text-align:left">
+            <div style="font-size:11px;color:var(--text2);">עלות</div>
+            <div style="font-size:18px;font-weight:900;color:var(--accent)">${fmt(p.price)}</div>
+          </div>
+        </div>
+        ${p.barcode?`<div class="mcard-row"><span class="mcard-label">ברקוד</span><span class="mcard-val"><span class="chip">${hl(p.barcode,q)}</span></span></div>`:''}
+        <div class="mcard-row"><span class="mcard-label">ספק</span><span class="mcard-val" style="color:var(--text2)">${supMap[p.supplierId]||'—'}</span></div>
+        ${p.sellPrice>0?`<div class="mcard-row"><span class="mcard-label">מחיר מכירה</span><span class="mcard-val" style="color:var(--green);font-weight:800;font-size:16px">${fmt(p.sellPrice)}</span></div>`:''}
+        ${p.price&&p.sellPrice?`<div class="mcard-row"><span class="mcard-label">רווח</span><span class="mcard-val" style="color:${p.sellPrice>=p.price?'var(--green)':'var(--red)'};font-weight:700">₪${(p.sellPrice-p.price).toFixed(2)} (${((p.sellPrice-p.price)/p.price*100).toFixed(1)}%)</span></div>`:''}
+        ${p.unit?`<div class="mcard-row"><span class="mcard-label">יחידה</span><span class="mcard-val" style="color:var(--text2)">${p.unit}</span></div>`:''}
+      </div>`;
+    });
+  } else {
+    h=`<div class="twrap"><table><thead><tr><th>ברקוד</th><th>שם מוצר</th><th>ספק</th><th>עלות</th><th>מכירה</th><th>רווח</th><th>יחידה</th></tr></thead><tbody>`;
+    prods.forEach(p=>{
+      h+=`<tr>
+        <td>${p.barcode?`<span class="chip">${hl(p.barcode,q)}</span>`:'—'}</td>
+        <td style="font-weight:700">${hl(p.name,q)}</td>
+        <td style="color:var(--text2)">${supMap[p.supplierId]||'—'}</td>
+        <td style="font-weight:900;color:var(--accent);font-size:16px">${fmt(p.price)}</td>
+        <td style="font-weight:900;color:var(--green);font-size:16px">${p.sellPrice>0?fmt(p.sellPrice):'—'}</td>
+        <td style="font-weight:700;color:${p.price&&p.sellPrice?(p.sellPrice>=p.price?'var(--green)':'var(--red)'):'var(--text3)'};">${p.price&&p.sellPrice?`${((p.sellPrice-p.price)/p.price*100).toFixed(1)}%`:'—'}</td>
+        <td style="color:var(--text2)">${p.unit||'—'}</td>
+      </tr>`;
+    });
+    h+='</tbody></table></div>';
+  }
+  el.innerHTML=h;
+}
+
+// ═══════════════════════════════════════════════════════
+//  BARCODE SCANNER
+// ═══════════════════════════════════════════════════════
+// scanMode: 'search' | 'product-barcode' | 'add-catalog'
+// scanTarget: field id to fill OR callback function
+
+function openSearchScanner(){ scanMode='search'; scanTarget=null; openScannerModal(); }
+function openInlineScanner(fieldId){ scanMode='field'; scanTarget=fieldId; openScannerModal(); }
+function openBarcodeAddScanner(){ scanMode='add-catalog'; scanTarget=null; openScannerModal(); }
+
+function openScannerModal(){
+  document.getElementById('scan-manual').value='';
+  document.getElementById('scan-status').textContent='מפעיל מצלמה...';
+  document.getElementById('mScanner').style.display='flex';
+  startScanner();
+}
+
+async function startScanner(){
+  const statusEl=document.getElementById('scan-status');
+  const video=document.getElementById('sv');
+
+  // ── נסה ZXing קודם (עובד בכל דפדפן) ──
+  if(window.ZXing){
+    try{
+      const hints=new Map();
+      const formats=[
+        ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+        ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39,
+        ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
+        ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.QR_CODE
+      ];
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+      const reader=new ZXing.BrowserMultiFormatReader(hints);
+      window._zxingReader=reader;
+      statusEl.textContent='מכוון מצלמה לברקוד...';
+      // קבל רשימת מצלמות
+      const devices=await ZXing.BrowserCodeReader.listVideoInputDevices();
+      // העדף מצלמה אחורית
+      const backCam=devices.find(d=>d.label.toLowerCase().includes('back')||d.label.toLowerCase().includes('rear')||d.label.toLowerCase().includes('environment'));
+      const deviceId=backCam?.deviceId||devices[devices.length-1]?.deviceId||undefined;
+      await reader.decodeFromVideoDevice(deviceId, 'sv', (result,err)=>{
+        if(result){
+          onBarcodeScanned(result.getText());
+        }
+        if(err && !(err instanceof ZXing.NotFoundException)){
+          console.warn('ZXing scan err:',err);
+        }
+      });
+      // שמור stream לסגירה
+      scanStream={ getTracks:()=>video.srcObject?.getTracks()||[] };
+      statusEl.textContent='מכוון מצלמה לברקוד...';
+      return;
+    }catch(err){
+      console.warn('ZXing failed, trying fallback:', err);
+      statusEl.textContent='מנסה שיטה חלופית...';
+    }
+  }
+
+  // ── Fallback: BarcodeDetector API ──
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    video.srcObject=scanStream;
+    statusEl.textContent='מכוון מצלמה לברקוד...';
+    if('BarcodeDetector' in window){
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','upc_e','itf']});
+      scanInt=setInterval(async()=>{
+        try{ const r=await det.detect(video); if(r.length){ onBarcodeScanned(r[0].rawValue); }}catch{}
+      },300);
+    } else {
+      statusEl.innerHTML='מצלמה פעילה — כוון לברקוד<br><small style="color:var(--text3)">אם לא נסרק, הקלד ידנית למטה</small>';
+    }
+  }catch(err){
+    if(err.name==='NotAllowedError'){
+      statusEl.innerHTML='<span style="color:var(--red)">⛔ נדחתה גישה למצלמה</span><br><small style="color:var(--text2)">אפשר הרשאה בהגדרות הדפדפן</small>';
+    } else if(err.name==='NotFoundError'){
+      statusEl.innerHTML='<span style="color:var(--red)">📷 לא נמצאה מצלמה</span>';
+    } else {
+      statusEl.textContent='שגיאה: '+err.message;
+    }
+  }
+}
+
+function manualBarcode(){
+  const v=document.getElementById('scan-manual').value.trim();
+  if(v) onBarcodeScanned(v);
+}
+
+function onBarcodeScanned(code){
+  closeScanner();
+  if(scanMode==='search'){
+    document.getElementById('gSearch').value=code; runGlobalSearch(); toast('📷 '+code,'tinfo');
+  } else if(scanMode==='field'){
+    document.getElementById(scanTarget).value=code; toast('📷 '+code,'tinfo');
+  } else if(scanMode==='add-catalog'){
+    const supId=document.getElementById('catSupFil').value;
+    // Check if already exists
+    const ex=S.products.find(p=>p.barcode===code&&(!supId||p.supplierId===supId));
+    if(ex){ toast(`כבר קיים: ${ex.name}`,'tinfo'); openEditProduct(ex.id); }
+    else { openAddProduct(supId||'',code,'',0); toast('📷 '+code,'tinfo'); }
+  }
+}
+
+function closeScanner(){
+  if(scanInt){ clearInterval(scanInt); scanInt=null; }
+  // עצור ZXing
+  if(window._zxingReader){ try{ window._zxingReader.reset(); }catch(e){} window._zxingReader=null; }
+  // עצור stream
+  const video=document.getElementById('sv');
+  if(video && video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; }
+  if(scanStream){ try{ scanStream.getTracks().forEach(t=>t.stop()); }catch(e){} scanStream=null; }
+  document.getElementById('mScanner').style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  AI HELPER
+// ═══════════════════════════════════════════════════════
+async function callAI(prompt,maxTok=2000){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:maxTok, messages:[{role:'user',content:prompt}] })
+  });
+  const data=await res.json();
+  if(data.error) throw new Error(data.error.message);
+  return (data.content||[]).map(c=>c.type==='text'?c.text:'').join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAG & DROP PDF
+// ═══════════════════════════════════════════════════════
+function setupDrop(zoneId,handler){
+  const z=document.getElementById(zoneId);
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag');});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+  z.addEventListener('drop',e=>{
+    e.preventDefault();z.classList.remove('drag');
+    const f=e.dataTransfer.files[0]; if(!f) return;
+    const inp=z.querySelector('input[type=file]');
+    const dt=new DataTransfer(); dt.items.add(f); inp.files=dt.files;
+    handler({target:inp});
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  REPORT
+// ═══════════════════════════════════════════════════════
+function openReportModal(){
+  // מלא ספקים
+  const el=document.getElementById('rep-sup');
+  const prev=el.value;
+  el.innerHTML='<option value="">כל הספקים</option>'+S.suppliers.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  el.value=prev;
+  el.onchange=renderReport;
+  document.getElementById('mReport').style.display='flex';
+  renderReport();
+}
+
+function getReportProducts(){
+  const supId=document.getElementById('rep-sup').value;
+  const sort=document.getElementById('rep-sort').value;
+  const filter=document.getElementById('rep-filter').value;
+  let prods=S.products.filter(p=>p.barcode&&p.barcode.trim().length>=6);
+  if(supId) prods=prods.filter(p=>p.supplierId===supId);
+  if(filter==='with-sell') prods=prods.filter(p=>p.sellPrice>0);
+  if(filter==='no-sell')   prods=prods.filter(p=>!p.sellPrice||p.sellPrice===0);
+  if(filter==='no-cost')   prods=prods.filter(p=>!p.price||p.price===0);
+  // מיון
+  prods.sort((a,b)=>{
+    if(sort==='name')    return a.name.localeCompare(b.name,'he');
+    if(sort==='price')   return (b.price||0)-(a.price||0);
+    if(sort==='sell')    return (b.sellPrice||0)-(a.sellPrice||0);
+    if(sort==='updated') return (b.updatedAt||0)-(a.updatedAt||0);
+    if(sort==='margin'){
+      const ma=a.price>0&&a.sellPrice>0?(a.sellPrice-a.price)/a.price:-999;
+      const mb=b.price>0&&b.sellPrice>0?(b.sellPrice-b.price)/b.price:-999;
+      return mb-ma;
+    }
+    return 0;
+  });
+  return prods;
+}
+
+function renderReport(){
+  const prods=getReportProducts();
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  document.getElementById('rep-count').textContent=`${prods.length} מוצרים`;
+  if(!prods.length){
+    document.getElementById('rep-table').innerHTML=`<div class="empty"><div class="empty-icon">📦</div><div class="empty-title">אין מוצרים</div></div>`; return;
+  }
+  let h=`<div class="twrap"><table>
+    <thead><tr>
+      <th>שם מוצר</th><th>ברקוד</th><th>ספק</th><th>קטגוריה</th>
+      <th>עלות</th><th>מכירה</th><th>רווח ₪</th><th>רווח %</th><th>עדכון</th>
+    </tr></thead><tbody>`;
+  prods.forEach(p=>{
+    const margin=p.price>0&&p.sellPrice>0?p.sellPrice-p.price:null;
+    const marginPct=margin!=null?(margin/p.price*100):null;
+    const d=new Date(p.updatedAt||p.createdAt).toLocaleDateString('he-IL');
+    h+=`<tr>
+      <td style="font-weight:700;white-space:nowrap">${p.name}</td>
+      <td><span class="chip">${p.barcode}</span></td>
+      <td style="color:var(--text2);white-space:nowrap">${supMap[p.supplierId]||'—'}</td>
+      <td style="color:var(--text2);font-size:12px">${p.category||'—'}</td>
+      <td style="color:var(--accent);font-weight:700">${p.price>0?fmt(p.price):'<span style="color:var(--red)">0</span>'}</td>
+      <td style="color:var(--green);font-weight:700">${p.sellPrice>0?fmt(p.sellPrice):'—'}</td>
+      <td style="font-weight:700;color:${margin!=null?(margin>=0?'var(--green)':'var(--red)'):'var(--text3)'}">${margin!=null?`₪${margin.toFixed(2)}`:'—'}</td>
+      <td style="font-weight:700;color:${marginPct!=null?(marginPct>=0?'var(--green)':'var(--red)'):'var(--text3)'}">${marginPct!=null?`${marginPct.toFixed(1)}%`:'—'}</td>
+      <td style="color:var(--text3);font-size:11px">${d}</td>
+    </tr>`;
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('rep-table').innerHTML=h;
+}
+
+function exportReportCSV(){
+  const prods=getReportProducts();
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  const rows=[['שם מוצר','ברקוד','ספק','קטגוריה','מחיר עלות','מחיר מכירה','רווח ₪','רווח %','תאריך עדכון']];
+  prods.forEach(p=>{
+    const margin=p.price>0&&p.sellPrice>0?p.sellPrice-p.price:'';
+    const marginPct=p.price>0&&p.sellPrice>0?((p.sellPrice-p.price)/p.price*100).toFixed(1)+'%':'';
+    rows.push([
+      p.name, p.barcode, supMap[p.supplierId]||'',
+      p.category||'', p.price||0, p.sellPrice||0,
+      margin, marginPct,
+      new Date(p.updatedAt||p.createdAt).toLocaleDateString('he-IL')
+    ]);
+  });
+  // BOM לעברית ב-Excel
+  const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='דוח-מוצרים-'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  toast('CSV יוצא ✓');
+}
+
+function exportReportExcel(){
+  const prods=getReportProducts();
+  const supMap={}; S.suppliers.forEach(s=>supMap[s.id]=s.name);
+  const wsData=[['שם מוצר','ברקוד','ספק','קטגוריה','מחיר עלות','מחיר מכירה','רווח ₪','רווח %','תאריך עדכון']];
+  prods.forEach(p=>{
+    const margin=p.price>0&&p.sellPrice>0?parseFloat((p.sellPrice-p.price).toFixed(2)):'';
+    const marginPct=p.price>0&&p.sellPrice>0?parseFloat(((p.sellPrice-p.price)/p.price*100).toFixed(1)):'';
+    wsData.push([
+      p.name, p.barcode, supMap[p.supplierId]||'',
+      p.category||'', p.price||0, p.sellPrice||0,
+      margin, marginPct,
+      new Date(p.updatedAt||p.createdAt).toLocaleDateString('he-IL')
+    ]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(wsData);
+  // רוחב עמודות
+  ws['!cols']=[{wch:30},{wch:16},{wch:18},{wch:18},{wch:12},{wch:14},{wch:10},{wch:10},{wch:14}];
+  // RTL
+  ws['!dir']='rtl';
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'מוצרים');
+  // גיליון סיכום לפי ספק
+  const supSummary=[['ספק','מספר מוצרים','ממוצע עלות','ממוצע מכירה','ממוצע רווח %']];
+  S.suppliers.forEach(s=>{
+    const sp=prods.filter(p=>p.supplierId===s.id);
+    if(!sp.length) return;
+    const avgCost=(sp.reduce((a,p)=>a+(p.price||0),0)/sp.length).toFixed(2);
+    const avgSell=(sp.filter(p=>p.sellPrice>0).reduce((a,p)=>a+(p.sellPrice||0),0)/(sp.filter(p=>p.sellPrice>0).length||1)).toFixed(2);
+    const withMargin=sp.filter(p=>p.price>0&&p.sellPrice>0);
+    const avgMargin=withMargin.length?(withMargin.reduce((a,p)=>a+((p.sellPrice-p.price)/p.price*100),0)/withMargin.length).toFixed(1)+'%':'—';
+    supSummary.push([s.name,sp.length,avgCost,avgSell,avgMargin]);
+  });
+  const ws2=XLSX.utils.aoa_to_sheet(supSummary);
+  ws2['!cols']=[{wch:20},{wch:14},{wch:14},{wch:14},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws2,'סיכום ספקים');
+  XLSX.writeFile(wb,'דוח-מוצרים-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Excel יוצא ✓');
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+(async () => {
+  // כשתעבור ל-Firebase: await DB.init(firebaseConfig);  ← שורה אחת להוסיף כאן
+  await load();
+  pruneNewProds();
+  await save();
+  renderAll();
+  setInvSrc('pdf');
+  setupDrop('pdfDrop', handleInvoicePDF);
+  setupDrop('plDrop',  handlePriceListPDF);
+  setupDrop('csvDrop', handleCSV);
+  document.getElementById('gSearch').addEventListener('keydown', e => { if(e.key==='Enter') runGlobalSearch(); });
+  // Firebase real-time sync — יופעל אוטומטית כשתעבור ל-FirebaseAdapter
+  DB.onExternalChange(data => { S = data; renderAll(); });
+})();
+</script>
+</body>
+</html>
